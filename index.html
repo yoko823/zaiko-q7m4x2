@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>クアトロ在庫</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f4fa8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="クアトロ在庫">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* 現場のホワイトボードをそのまま画面に：左に縦書きの商品名、右に「賞味期限 個数」 */
+:root {
+  --bg: #e9ebee; --board: #fdfdfb; --frame: #c3c8ce; --line: #2b2f36;
+  --ink: #1b2233; --muted: #667080; --blue: #1f4fa8; --blue-ink: #ffffff;
+  --soft: #eef1f6; --red: #c62c25; --red-soft: #fbe6e4; --amber: #8a5a00; --amber-soft: #fbf0d6;
+  --font: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --board: #1e2228; --frame: #3a4048; --line: #59616c;
+    --ink: #eef0f3; --muted: #a0a9b6; --blue: #7ea6ec; --blue-ink: #0f1a2e;
+    --soft: #2a2f37; --red: #ff8a80; --red-soft: #47211f; --amber: #eec26a; --amber-soft: #3d3016;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font); font-size: 16px; line-height: 1.4;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-bottom: 96px;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 10px; }
+
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 20px; font-weight: 700; }
+.status { font-size: 13px; color: var(--muted); margin-left: auto; }
+.status.bad { color: var(--red); font-weight: 700; }
+.tabs { display: flex; background: var(--soft); border-radius: 8px; padding: 3px; }
+.tabs button { border: 0; background: none; padding: 6px 14px; border-radius: 6px; font-size: 14px; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--board); color: var(--ink); font-weight: 700; }
+
+.board {
+  background: var(--board); border: 6px solid var(--frame); border-radius: 6px;
+  display: grid; grid-template-columns: 1fr;
+}
+.row { display: grid; grid-template-columns: 46px minmax(0, 1fr); min-height: 150px; }
+.row + .row { border-top: 2px solid var(--line); }
+.name {
+  writing-mode: vertical-rl; text-orientation: upright;
+  border-right: 2px solid var(--line);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 700; letter-spacing: .08em; padding: 10px 0;
+}
+.cell { padding: 8px 10px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.lot { display: grid; grid-template-columns: minmax(0, 1fr) 48px 44px 48px; align-items: center; gap: 6px; }
+.when { min-width: 0; }
+.date { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.year { font-size: 12px; color: var(--muted); margin-left: 4px; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+.chip.first { background: var(--soft); color: var(--blue); }
+.chip.soon { background: var(--amber-soft); color: var(--amber); }
+.chip.over { background: var(--red-soft); color: var(--red); }
+.qty { font-size: 30px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.step {
+  height: 48px; border: 2px solid var(--line); border-radius: 8px; background: var(--board);
+  font-size: 26px; font-weight: 700; line-height: 1; padding: 0;
+}
+.step:active { background: var(--soft); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.total { font-size: 14px; color: var(--muted); }
+.total b { font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.add {
+  border: 2px dashed var(--blue); color: var(--blue); background: none;
+  border-radius: 8px; padding: 8px 12px; font-size: 15px; font-weight: 700;
+}
+.empty { color: var(--muted); font-size: 15px; padding: 6px 0; }
+
+.hist { background: var(--board); border: 6px solid var(--frame); border-radius: 6px; padding: 6px 12px; }
+.hrow { display: grid; grid-template-columns: 96px minmax(0, 1fr) 48px; gap: 8px; padding: 8px 0; align-items: baseline; font-size: 15px; }
+.hrow + .hrow { border-top: 1px solid var(--soft); }
+.hrow time { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hrow .d { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hrow .d.down { color: var(--red); }
+.hrow .d.up { color: var(--blue); }
+
+dialog { border: 0; border-radius: 12px; padding: 16px; width: min(420px, calc(100vw - 24px)); background: var(--board); color: var(--ink); }
+dialog::backdrop { background: rgba(10, 14, 22, .5); }
+dialog h2 { margin: 0 0 12px; font-size: 19px; }
+.field { display: grid; gap: 6px; margin-bottom: 14px; }
+.field label, .field .lbl { font-size: 14px; color: var(--muted); }
+#fDate { font: inherit; font-size: 20px; padding: 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--board); color: var(--ink); width: 100%; }
+.counter { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 8px; }
+.counter .step { height: 56px; }
+#fQty { font: inherit; font-size: 30px; font-weight: 700; text-align: center; width: 100%; border: 2px solid var(--line); border-radius: 8px; padding: 6px; background: var(--board); color: var(--ink); }
+.warn { font-size: 14px; color: var(--red); min-height: 20px; }
+.actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.actions button { height: 52px; border-radius: 8px; font-weight: 700; border: 2px solid var(--line); background: none; }
+.actions .go { background: var(--blue); color: var(--blue-ink); border-color: var(--blue); }
+
+.toast {
+  position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  max-width: 460px; margin: 0 auto; background: var(--ink); color: var(--board);
+  border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; padding: 6px; white-space: nowrap; }
+
+@media (min-width: 820px) {
+  .board { grid-template-columns: 1fr 1fr; }
+  .row:nth-child(2) { border-top: 0; }
+  .row:nth-child(odd) { border-right: 2px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>クアトロ在庫</h1>
+    <div class="tabs" role="tablist">
+      <button id="tabStock" role="tab" aria-selected="true">在庫</button>
+      <button id="tabHist" role="tab" aria-selected="false">履歴</button>
+    </div>
+    <div class="status" id="status" role="status">読み込み中…</div>
+  </header>
+  <main id="stockView"><div class="board" id="board"></div></main>
+  <main id="histView" hidden><div class="hist" id="hist"></div></main>
+</div>
+
+<dialog id="addDlg" aria-labelledby="addTitle">
+  <form id="addForm">
+    <h2 id="addTitle"></h2>
+    <div class="field">
+      <label for="fDate">賞味期限</label>
+      <input type="date" id="fDate" min="2020-01-01" max="2099-12-31" required>
+    </div>
+    <div class="field">
+      <div class="lbl">個数</div>
+      <div class="counter">
+        <button type="button" class="step" id="fMinus" aria-label="1個減らす">−</button>
+        <input type="number" id="fQty" inputmode="numeric" min="1" max="9999" value="1" aria-label="個数">
+        <button type="button" class="step" id="fPlus" aria-label="1個増やす">＋</button>
+      </div>
+    </div>
+    <div class="warn" id="fWarn"></div>
+    <div class="actions">
+      <button type="button" id="fCancel">やめる</button>
+      <button type="submit" class="go">追加する</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden>
+  <span id="toastMsg"></span>
+  <button type="button" id="toastUndo">元に戻す</button>
+</div>
+
+<script>
+const SOON_DAYS = 30;          // この日数以内なら「あと○日」を出す
+const SEND_DELAY = 700;        // 連打をまとめて送るまでの待ち時間(ms)
+const POLL_MS = 30000;         // 他の端末の変更を取りに行く間隔(ms)
+
+let base = null;               // サーバーの最新の状態
+let pending = {};              // まだ送っていない変更
+let inflight = [];             // 送信中の変更
+let seq = 0;
+let failed = false;
+let sendTimer = null, toastTimer = null, undoFn = null, addProduct = '';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const API = 'https://script.google.com/macros/s/AKfycbwbA2uUOlsvqTxzRuyjwxmtFnmO7J0HJMyUfUFf5zOBWjRMA8KgzlDiI4G7Pn7aIK1a/exec';
+async function request(url, options) {
+  const res = await fetch(url, options);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+const api = {
+  getState: () => request(API + '?action=state').then(remember),
+  getHistory: () => request(API + '?action=history'),
+  applyChanges: changes => request(API, { method: 'POST', body: JSON.stringify({ changes }) }).then(remember),
+};
+const call = (fn, ...args) => api[fn](...args);
+// 起動に数秒かかるので、前回の在庫を先に出して裏で最新に置き換える
+function remember(state) {
+  try { localStorage.setItem('zaikoState', JSON.stringify(state)); } catch (e) {}
+  return state;
+}
+
+function shortDate(d) {
+  const [, m, day] = d.split('-').map(Number);
+  return m + '/' + day;
+}
+function daysLeft(d) {
+  const [y, m, day] = d.split('-').map(Number);
+  const now = new Date();
+  return Math.round((Date.UTC(y, m - 1, day) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+}
+
+// サーバーの状態に未送信分を重ねて、画面に出す在庫を作る
+function merged() {
+  return base.products.map(p => {
+    const lots = new Map(p.lots.map(l => [l.date, l.qty]));
+    inflight.concat(Object.values(pending)).forEach(c => {
+      if (c.product === p.name) lots.set(c.date, (lots.get(c.date) || 0) + c.delta);
+    });
+    return {
+      name: p.name,
+      lots: [...lots].filter(([, q]) => q > 0).sort(([a], [b]) => a < b ? -1 : 1).map(([date, qty]) => ({ date, qty })),
+    };
+  });
+}
+
+function render() {
+  if (!base) return;
+  $('board').innerHTML = merged().map(p => {
+    const total = p.lots.reduce((n, l) => n + l.qty, 0);
+    const lots = p.lots.map((l, i) => {
+      const left = daysLeft(l.date);
+      const chips = [];
+      if (left < 0) chips.push('<span class="chip over">期限切れ</span>');
+      else if (left <= SOON_DAYS) chips.push('<span class="chip soon">あと' + left + '日</span>');
+      if (i === 0 && p.lots.length > 1) chips.push('<span class="chip first">先に出す</span>');
+      const attrs = 'data-p="' + esc(p.name) + '" data-d="' + esc(l.date) + '"';
+      return '<div class="lot"><div class="when"><span class="date">' + esc(shortDate(l.date)) + '</span>' +
+        '<span class="year">' + esc(l.date.slice(0, 4)) + '</span><div class="chips">' + chips.join('') + '</div></div>' +
+        '<button class="step" data-act="minus" ' + attrs + ' aria-label="' + esc(p.name + ' ' + shortDate(l.date)) + 'を1個減らす">−</button>' +
+        '<div class="qty">' + l.qty + '</div>' +
+        '<button class="step" data-act="plus" ' + attrs + ' aria-label="' + esc(p.name + ' ' + shortDate(l.date)) + 'を1個増やす">＋</button></div>';
+    }).join('');
+    return '<section class="row"><div class="name">' + esc(p.name) + '</div><div class="cell">' +
+      (lots || '<div class="empty">在庫なし</div>') +
+      '<div class="foot"><span class="total">合計 <b>' + total + '</b> 個</span>' +
+      '<button class="add" data-act="add" data-p="' + esc(p.name) + '">＋ 賞味期限を追加</button></div></div></section>';
+  }).join('');
+  showStatus();
+}
+
+function showStatus() {
+  const el = $('status');
+  el.classList.toggle('bad', failed);
+  if (failed) el.textContent = '通信できません。自動で再送します';
+  else if (inflight.length || Object.keys(pending).length) el.textContent = '保存中…';
+  else el.textContent = base ? base.at + ' 時点で最新' : '読み込み中…';
+}
+
+function queue(product, date, delta) {
+  const k = product + '|' + date;
+  if (!pending[k]) pending[k] = { product, date, delta: 0 };
+  pending[k].delta += delta;
+  if (pending[k].delta === 0) delete pending[k];
+  seq++;
+  render();
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(flush, SEND_DELAY);
+}
+
+async function flush() {
+  if (inflight.length) return;
+  const changes = Object.values(pending);
+  if (!changes.length) return showStatus();
+  pending = {};
+  inflight = changes;
+  showStatus();
+  try {
+    base = await call('applyChanges', changes);
+    inflight = [];
+    failed = false;
+    seq++;
+    render();
+    if (Object.keys(pending).length) flush();
+  } catch (e) {
+    inflight.forEach(c => {
+      const k = c.product + '|' + c.date;
+      if (pending[k]) pending[k].delta += c.delta; else pending[k] = c;
+    });
+    inflight = [];
+    failed = true;
+    showStatus();
+    setTimeout(flush, 8000);
+  }
+}
+
+async function refresh() {
+  if (inflight.length || Object.keys(pending).length) return;
+  const at = seq;
+  try {
+    const s = await call('getState');
+    if (at === seq && !inflight.length) { base = s; failed = false; render(); }
+  } catch (e) {
+    if (!base) $('status').textContent = '読み込めませんでした。電波を確認してページを開き直してください';
+  }
+}
+
+function toast(msg, undo) {
+  $('toastMsg').textContent = msg;
+  undoFn = undo;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+}
+
+$('board').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const { act, p, d } = b.dataset;
+  if (act === 'add') return openAdd(p);
+  if (act === 'plus') return queue(p, d, 1);
+  const lot = merged().find(x => x.name === p).lots.find(l => l.date === d);
+  if (!lot) return;
+  queue(p, d, -1);
+  if (lot.qty === 1) toast(p + ' ' + shortDate(d) + ' は0個になりました', () => queue(p, d, 1));
+});
+
+function openAdd(product) {
+  addProduct = product;
+  $('addTitle').textContent = product + ' を追加';
+  $('fDate').value = '';
+  $('fQty').value = 1;
+  $('fWarn').textContent = '';
+  $('addDlg').showModal();
+}
+function bump(n) {
+  $('fQty').value = Math.max(1, (parseInt($('fQty').value, 10) || 0) + n);
+}
+$('fMinus').addEventListener('click', () => bump(-1));
+$('fPlus').addEventListener('click', () => bump(1));
+$('fCancel').addEventListener('click', () => $('addDlg').close());
+$('fDate').addEventListener('change', () => {
+  const v = $('fDate').value;
+  $('fWarn').textContent = v && daysLeft(v) < 0 ? 'この日付はすでに過ぎています' : '';
+});
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const date = $('fDate').value;
+  const qty = parseInt($('fQty').value, 10);
+  if (!date) { $('fWarn').textContent = '賞味期限を入れてください'; return; }
+  if (!(qty >= 1 && qty <= 9999)) { $('fWarn').textContent = '個数は1以上で入れてください'; return; }
+  const product = addProduct;
+  $('addDlg').close();
+  queue(product, date, qty);
+  toast(product + ' ' + shortDate(date) + ' を ' + qty + '個 追加しました', () => queue(product, date, -qty));
+});
+$('toastUndo').addEventListener('click', () => {
+  if (undoFn) undoFn();
+  undoFn = null;
+  $('toast').hidden = true;
+});
+
+async function showHistory() {
+  $('hist').innerHTML = '<div class="empty">読み込み中…</div>';
+  try {
+    const rows = await call('getHistory');
+    $('hist').innerHTML = rows.length ? rows.map(r =>
+      '<div class="hrow"><time>' + esc(r.at.slice(5)) + '</time><span>' + esc(r.product) + ' ' + esc(shortDate(r.date)) + '</span>' +
+      '<span class="d ' + (r.delta < 0 ? 'down' : 'up') + '">' + (r.delta > 0 ? '+' : '−') + Math.abs(r.delta) + '</span></div>'
+    ).join('') : '<div class="empty">まだ履歴はありません。数を変えるとここに残ります</div>';
+  } catch (e) {
+    $('hist').innerHTML = '<div class="empty">履歴を読み込めませんでした。電波を確認してください</div>';
+  }
+}
+function setTab(hist) {
+  $('tabStock').setAttribute('aria-selected', String(!hist));
+  $('tabHist').setAttribute('aria-selected', String(hist));
+  $('stockView').hidden = hist;
+  $('histView').hidden = !hist;
+  if (hist) showHistory();
+}
+$('tabStock').addEventListener('click', () => setTab(false));
+$('tabHist').addEventListener('click', () => setTab(true));
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+try {
+  const saved = JSON.parse(localStorage.getItem('zaikoState'));
+  if (saved) { base = saved; render(); $('status').textContent = '最新を確認中…'; }
+} catch (e) {}
+refresh();
+</script>
+</body>
+</html>
