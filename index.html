@@ -13,6 +13,10 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<script>
+// 受注管理アプリの中に埋め込むとき（?embed=1）は見出しを隠して余白を詰める
+if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add('embed');
+</script>
 <style>
 /* 現場のホワイトボードをそのまま画面に：左に縦書きの商品名、右に「賞味期限 個数」 */
 :root {
@@ -40,6 +44,9 @@ body {
   padding-left: max(12px, env(safe-area-inset-left, 0px));
   padding-right: max(12px, env(safe-area-inset-right, 0px));
 }
+.embed body { padding: 4px 2px 96px; background: transparent; }
+.embed h1 { display: none; }
+.embed .status { margin-left: auto; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 10px; }
